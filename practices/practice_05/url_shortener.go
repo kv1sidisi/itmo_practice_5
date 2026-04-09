@@ -3,6 +3,7 @@ package urlshortener
 import (
 	"crypto/md5"
 	"errors"
+	"fmt"
 )
 
 const alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
@@ -20,13 +21,10 @@ func NewURLShortener() *URLShortener {
 	}
 }
 
-func encode(url string) string {
-	hash := md5.Sum([]byte(url))
-	n := int(hash[0])<<24 | int(hash[1])<<16 | int(hash[2])<<8 | int(hash[3])
-	if n < 0 {
-		n = -n
-	}
-	base := len(alphabet)
+func encode(url string, salt int) string {
+	hash := md5.Sum([]byte(fmt.Sprintf("%s:%d", url, salt)))
+	n := uint32(hash[0])<<24 | uint32(hash[1])<<16 | uint32(hash[2])<<8 | uint32(hash[3])
+	base := uint32(len(alphabet))
 	code := make([]byte, codeLen)
 	for i := codeLen - 1; i >= 0; i-- {
 		code[i] = alphabet[n%base]
@@ -42,10 +40,14 @@ func (s *URLShortener) Shorten(url string) (string, error) {
 	if code, ok := s.urlToCode[url]; ok {
 		return code, nil
 	}
-	code := encode(url)
-	s.urlToCode[url] = code
-	s.codeToURL[code] = url
-	return code, nil
+	for salt := 0; ; salt++ {
+		code := encode(url, salt)
+		if existing, taken := s.codeToURL[code]; !taken || existing == url {
+			s.urlToCode[url] = code
+			s.codeToURL[code] = url
+			return code, nil
+		}
+	}
 }
 
 func (s *URLShortener) Resolve(code string) (string, error) {

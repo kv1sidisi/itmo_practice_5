@@ -13,12 +13,30 @@ func TestShortenLen(t *testing.T) {
 	}
 }
 
+func TestShortenCharset(t *testing.T) {
+	code, _ := newS().Shorten("https://example.com")
+	for _, c := range code {
+		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
+			t.Fatalf("invalid character in code: %c", c)
+		}
+	}
+}
+
 func TestShortenIdempotent(t *testing.T) {
 	s := newS()
 	a, _ := s.Shorten("https://example.com")
 	b, _ := s.Shorten("https://example.com")
 	if a != b {
 		t.Fatal("same url should return same code")
+	}
+}
+
+func TestShortenDifferentURLs(t *testing.T) {
+	s := newS()
+	a, _ := s.Shorten("https://example.com")
+	b, _ := s.Shorten("https://different.com")
+	if a == b {
+		t.Fatal("different urls should return different codes")
 	}
 }
 
